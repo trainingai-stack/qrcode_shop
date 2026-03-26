@@ -61,6 +61,9 @@ export default function AdminHomePage() {
  <Link className="rounded border bg-white px-4 py-2" href="/admin/orders">
  查看订单
  </Link>
+ <Link className="rounded border bg-white px-4 py-2" href="/admin/categories">
+ 分类管理
+ </Link>
  <Link className="rounded border bg-white px-4 py-2" href="/admin/products">
  菜单管理
  </Link>
