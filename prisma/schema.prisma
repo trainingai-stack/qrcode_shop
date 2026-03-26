@@ -1,82 +1,121 @@
 generator client {
- provider = "prisma-client-js"
+  provider = "prisma-client-js"
 }
 
 datasource db {
- provider = "sqlite"
- url = env("DATABASE_URL")
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
 }
 
 model Shop {
- id Int @id @default(autoincrement())
- name String
- title String @default("示例小店")
- bannerUrl String?
- logoUrl String?
- address String?
- businessHours String?
- isOpen Boolean @default(true)
- frontBaseUrl String
- createdAt DateTime @default(now())
- updatedAt DateTime @updatedAt
+  id              Int      @id @default(autoincrement())
+  name            String
+  title           String   @default("示例小店")
+  bannerUrl       String?
+  logoUrl         String?
+  address         String?
+  businessHours   String?
+  isOpen          Boolean  @default(true)
+  frontBaseUrl    String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
- products Product[]
- orders Order[]
+  products        Product[]
+  orders          Order[]
+  categories      Category[]
+}
+
+model Category {
+  id          Int       @id @default(autoincrement())
+  name        String
+  sort        Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  shopId      Int
+  shop        Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  products    Product[]
+
+  @@index([shopId, sort])
 }
 
 model Product {
- id Int @id @default(autoincrement())
- name String
- price Decimal
- imageUrl String?
- description String?
- enabled Boolean @default(true)
- sort Int @default(0)
- createdAt DateTime @default(now())
- updatedAt DateTime @updatedAt
+  id            Int           @id @default(autoincrement())
+  name          String
+  price         Decimal
+  imageUrl      String?
+  description   String?
+  enabled       Boolean       @default(true)
+  sort          Int           @default(0)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
- shopId Int
- shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopId        Int
+  shop          Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  
+  categoryId    Int?
+  category      Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  
+  skus          ProductSku[]
+  orderItems    OrderItem[]
 
- orderItems OrderItem[]
+  @@index([shopId, enabled])
+  @@index([shopId, sort])
+  @@index([shopId, categoryId])
+}
 
- @@index([shopId, enabled])
- @@index([shopId, sort])
+model ProductSku {
+  id            Int       @id @default(autoincrement())
+  name          String
+  price         Decimal
+  sort          Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  productId     Int
+  product       Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  orderItems    OrderItem[]
+
+  @@index([productId, sort])
 }
 
 model Order {
- id Int @id @default(autoincrement())
- orderNo String @unique
- status String @default("NEW")
- totalAmount Decimal
- dinerCount Int
- tableNo String?
- remark String?
- createdAt DateTime @default(now())
- updatedAt DateTime @updatedAt
- finishedAt DateTime?
+  id            Int       @id @default(autoincrement())
+  orderNo       String    @unique
+  status        String    @default("NEW")
+  totalAmount   Decimal
+  dinerCount    Int
+  tableNo       String?
+  remark        String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  finishedAt    DateTime?
 
- shopId Int
- shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopId        Int
+  shop          Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
 
- items OrderItem[]
+  items         OrderItem[]
 
- @@index([shopId, status])
- @@index([shopId, createdAt])
+  @@index([shopId, status])
+  @@index([shopId, createdAt])
 }
 
 model OrderItem {
- id Int @id @default(autoincrement())
- productNameSnapshot String
- priceSnapshot Decimal
- qty Int
- lineAmount Decimal
- createdAt DateTime @default(now())
+  id                    Int       @id @default(autoincrement())
+  productNameSnapshot   String
+  skuNameSnapshot       String?
+  priceSnapshot         Decimal
+  qty                   Int
+  lineAmount            Decimal
+  createdAt             DateTime  @default(now())
 
- orderId Int
- order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
- productId Int
- product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  orderId               Int
+  order                 Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId             Int
+  product               Product   @relation(fields: [productId], references: [id], onDelete: Restrict)
+  skuId                 Int?
+  sku                   ProductSku? @relation(fields: [skuId], references: [id], onDelete: Restrict)
 
- @@index([orderId])
+  @@index([orderId])
 }
