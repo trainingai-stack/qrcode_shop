@@ -8,40 +8,78 @@ datasource db {
 }
 
 model Shop {
- id Int @id @default(autoincrement())
- name String
- title String @default("示例小店")
- bannerUrl String?
- logoUrl String?
- address String?
- businessHours String?
- isOpen Boolean @default(true)
- frontBaseUrl String
- createdAt DateTime @default(now())
- updatedAt DateTime @updatedAt
+  id            Int       @id @default(autoincrement())
+  name          String
+  title         String    @default("示例小店")
+  bannerUrl     String?
+  logoUrl       String?
+  address       String?
+  businessHours String?
+  isOpen        Boolean   @default(true)
+  frontBaseUrl  String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
- products Product[]
- orders Order[]
+  categories Category[]
+  products   Product[]
+  orders     Order[]
+}
+
+model Category {
+  id        Int       @id @default(autoincrement())
+  name      String
+  sort      Int       @default(0)
+  enabled   Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  shopId Int
+  shop   Shop  @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  products Product[]
+
+  @@index([shopId, sort])
 }
 
 model Product {
- id Int @id @default(autoincrement())
- name String
- price Decimal
- imageUrl String?
- description String?
- enabled Boolean @default(true)
- sort Int @default(0)
- createdAt DateTime @default(now())
- updatedAt DateTime @updatedAt
+  id          Int       @id @default(autoincrement())
+  name        String
+  price       Decimal
+  imageUrl    String?
+  description String?
+  enabled     Boolean   @default(true)
+  sort        Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
- shopId Int
- shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopId     Int
+  shop       Shop       @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  categoryId Int?
+  category   Category?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
- orderItems OrderItem[]
+  skus       ProductSku[]
+  orderItems OrderItem[]
 
- @@index([shopId, enabled])
- @@index([shopId, sort])
+  @@index([shopId, enabled])
+  @@index([shopId, sort])
+  @@index([categoryId, sort])
+}
+
+model ProductSku {
+  id        Int       @id @default(autoincrement())
+  name      String
+  price     Decimal
+  enabled   Boolean   @default(true)
+  sort      Int       @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  productId Int
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  orderItems OrderItem[]
+
+  @@index([productId, sort])
 }
 
 model Order {
@@ -66,17 +104,20 @@ model Order {
 }
 
 model OrderItem {
- id Int @id @default(autoincrement())
- productNameSnapshot String
- priceSnapshot Decimal
- qty Int
- lineAmount Decimal
- createdAt DateTime @default(now())
+  id                 Int      @id @default(autoincrement())
+  productNameSnapshot String
+  skuNameSnapshot    String?
+  priceSnapshot      Decimal
+  qty                Int
+  lineAmount         Decimal
+  createdAt          DateTime @default(now())
 
- orderId Int
- order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
- productId Int
- product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  orderId   Int
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId Int
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  skuId     Int?
+  sku       ProductSku?  @relation(fields: [skuId], references: [id], onDelete: SetNull)
 
- @@index([orderId])
+  @@index([orderId])
 }
