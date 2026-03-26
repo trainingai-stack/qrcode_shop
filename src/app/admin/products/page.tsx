@@ -35,12 +35,13 @@ type ProductDraft = {
   categoryId: number | null;
   skus: Sku[];
   showSkus: boolean;
+  hasChanges: boolean;
 };
 
 export default function AdminProductsPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<ProductDraft[]>([]);
-  const [newProduct, setNewProduct] = useState<Omit<ProductDraft, "id" | "skus" | "showSkus">>({
+  const [newProduct, setNewProduct] = useState<Omit<ProductDraft, "id" | "skus" | "showSkus" | "hasChanges">>({
     name: "",
     price: "",
     imageUrl: "",
@@ -74,6 +75,7 @@ export default function AdminProductsPage() {
         categoryId: p.category?.id ?? null,
         skus: p.skus ?? [],
         showSkus: false,
+        hasChanges: false,
       })),
     );
   }
@@ -120,7 +122,10 @@ export default function AdminProductsPage() {
       }),
     });
     setSavingId(null);
-    await loadProducts();
+    // 只重置当前行的hasChanges，保持展开状态
+    setProducts((prev) =>
+      prev.map((p) => (p.id === row.id ? { ...p, hasChanges: false } : p))
+    );
   }
 
   async function deleteRow(id: number) {
@@ -137,6 +142,10 @@ export default function AdminProductsPage() {
       body: JSON.stringify({ name: "新规格", price: "0", sort: 0 }),
     });
     await loadProducts();
+    // 保持SKU区域展开
+    setProducts((prev) =>
+      prev.map((p) => (p.id === productId ? { ...p, showSkus: true } : p))
+    );
   }
 
   async function updateSku(productId: number, sku: Sku) {
@@ -145,7 +154,7 @@ export default function AdminProductsPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: sku.name, price: sku.price, sort: sku.sort }),
     });
-    await loadProducts();
+    // 不刷新整个列表，避免收起SKU区域
   }
 
   async function deleteSku(productId: number, skuId: number) {
@@ -153,10 +162,16 @@ export default function AdminProductsPage() {
       method: "DELETE",
     });
     await loadProducts();
+    // 保持SKU区域展开
+    setProducts((prev) =>
+      prev.map((p) => (p.id === productId ? { ...p, showSkus: true } : p))
+    );
   }
 
   function patchRow(id: number, patch: Partial<ProductDraft>) {
-    setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+    setProducts((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, ...patch, hasChanges: true } : p))
+    );
   }
 
   function patchSku(productId: number, skuId: number, patch: Partial<Sku>) {
@@ -166,15 +181,16 @@ export default function AdminProductsPage() {
           ? {
               ...p,
               skus: p.skus.map((s) => (s.id === skuId ? { ...s, ...patch } : s)),
+              hasChanges: true,
             }
-          : p,
-      ),
+          : p
+      )
     );
   }
 
   function toggleSkus(id: number) {
     setProducts((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, showSkus: !p.showSkus } : p)),
+      prev.map((p) => (p.id === id ? { ...p, showSkus: !p.showSkus } : p))
     );
   }
 
@@ -183,7 +199,7 @@ export default function AdminProductsPage() {
       <h1 className="text-xl font-semibold">菜品管理</h1>
 
       <div className="overflow-x-auto rounded border bg-white">
-        <table className="w-full min-w-[1200px] text-sm">
+        <table className="w-full text-sm">
           <thead className="bg-slate-100">
             <tr>
               <th className="px-3 py-2 text-left">菜品名称</th>
@@ -287,7 +303,6 @@ export default function AdminProductsPage() {
                       className="w-full rounded border px-2 py-1"
                       value={row.name}
                       onChange={(e) => patchRow(row.id, { name: e.target.value })}
-                      onBlur={() => saveRow(row)}
                     />
                   </td>
                   <td className="px-3 py-2">
@@ -295,7 +310,6 @@ export default function AdminProductsPage() {
                       className="w-24 rounded border px-2 py-1"
                       value={row.price}
                       onChange={(e) => patchRow(row.id, { price: e.target.value })}
-                      onBlur={() => saveRow(row)}
                     />
                   </td>
                   <td className="px-3 py-2">
@@ -305,7 +319,6 @@ export default function AdminProductsPage() {
                       onChange={(e) => {
                         const newCategoryId = e.target.value ? Number(e.target.value) : null;
                         patchRow(row.id, { categoryId: newCategoryId });
-                        saveRow({ ...row, categoryId: newCategoryId });
                       }}
                     >
                       <option value="">未分类</option>
@@ -321,7 +334,6 @@ export default function AdminProductsPage() {
                       className="w-full rounded border px-2 py-1"
                       value={row.imageUrl}
                       onChange={(e) => patchRow(row.id, { imageUrl: e.target.value })}
-                      onBlur={() => saveRow(row)}
                     />
                   </td>
                   <td className="px-3 py-2">
@@ -329,7 +341,6 @@ export default function AdminProductsPage() {
                       className="w-full rounded border px-2 py-1"
                       value={row.description}
                       onChange={(e) => patchRow(row.id, { description: e.target.value })}
-                      onBlur={() => saveRow(row)}
                     />
                   </td>
                   <td className="px-3 py-2">
@@ -340,7 +351,6 @@ export default function AdminProductsPage() {
                       onChange={(e) =>
                         patchRow(row.id, { sort: Number(e.target.value) || 0 })
                       }
-                      onBlur={() => saveRow(row)}
                     />
                   </td>
                   <td className="px-3 py-2">
@@ -349,7 +359,6 @@ export default function AdminProductsPage() {
                       checked={row.enabled}
                       onChange={(e) => {
                         patchRow(row.id, { enabled: e.target.checked });
-                        saveRow({ ...row, enabled: e.target.checked });
                       }}
                     />
                   </td>
@@ -363,16 +372,24 @@ export default function AdminProductsPage() {
                     </button>
                   </td>
                   <td className="px-3 py-2">
-                    <button
-                      className="rounded bg-red-600 px-3 py-1 text-white disabled:opacity-60"
-                      onClick={() => deleteRow(row.id)}
-                      disabled={deletingId === row.id}
-                    >
-                      {deletingId === row.id ? "删除中..." : "删除"}
-                    </button>
-                    {savingId === row.id && (
-                      <span className="ml-2 text-xs text-slate-500">保存中...</span>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {row.hasChanges && (
+                        <button
+                          className="rounded bg-emerald-600 px-3 py-1 text-white disabled:opacity-60"
+                          onClick={() => saveRow(row)}
+                          disabled={savingId === row.id}
+                        >
+                          {savingId === row.id ? "保存中..." : "保存"}
+                        </button>
+                      )}
+                      <button
+                        className="rounded bg-red-600 px-3 py-1 text-white disabled:opacity-60"
+                        onClick={() => deleteRow(row.id)}
+                        disabled={deletingId === row.id}
+                      >
+                        {deletingId === row.id ? "删除中..." : "删除"}
+                      </button>
+                    </div>
                   </td>
                 </tr>
                 {row.showSkus && (
@@ -400,7 +417,6 @@ export default function AdminProductsPage() {
                                   onChange={(e) =>
                                     patchSku(row.id, sku.id, { name: e.target.value })
                                   }
-                                  onBlur={() => updateSku(row.id, sku)}
                                   placeholder="规格名称"
                                 />
                                 <input
@@ -409,7 +425,6 @@ export default function AdminProductsPage() {
                                   onChange={(e) =>
                                     patchSku(row.id, sku.id, { price: e.target.value })
                                   }
-                                  onBlur={() => updateSku(row.id, sku)}
                                   placeholder="价格"
                                 />
                                 <input
@@ -421,9 +436,14 @@ export default function AdminProductsPage() {
                                       sort: Number(e.target.value) || 0,
                                     })
                                   }
-                                  onBlur={() => updateSku(row.id, sku)}
                                   placeholder="排序"
                                 />
+                                <button
+                                  className="rounded bg-emerald-500 px-2 py-1 text-xs text-white"
+                                  onClick={() => updateSku(row.id, sku)}
+                                >
+                                  保存
+                                </button>
                                 <button
                                   className="rounded bg-red-500 px-2 py-1 text-xs text-white"
                                   onClick={() => deleteSku(row.id, sku.id)}
