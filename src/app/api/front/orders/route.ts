@@ -4,6 +4,7 @@ import { toNumber } from "@/lib/constants";
 
 type OrderItemInput = {
   productId: number;
+  skuId?: number;
   qty: number;
 };
 
@@ -34,12 +35,25 @@ export async function POST(request: Request) {
   const productIds = items.map((item) => toNumber(item.productId)).filter(Boolean);
   const products = await prisma.product.findMany({
     where: { id: { in: productIds }, shopId, enabled: true },
+    include: {
+      skus: true,
+    },
   });
   const productMap = new Map(products.map((p) => [p.id, p]));
+
+  // 获取所有SKU
+  const skuIds = items.map((item) => toNumber(item.skuId)).filter(Boolean);
+  const skus = skuIds.length > 0 
+    ? await prisma.productSku.findMany({
+        where: { id: { in: skuIds } },
+      })
+    : [];
+  const skuMap = new Map(skus.map((s) => [s.id, s]));
 
   const normalizedItems = items
     .map((item) => ({
       productId: toNumber(item.productId),
+      skuId: item.skuId ? toNumber(item.skuId) : null,
       qty: Math.max(1, toNumber(item.qty, 1)),
     }))
     .filter((item) => item.productId && productMap.has(item.productId));
@@ -50,12 +64,26 @@ export async function POST(request: Request) {
 
   const lineItems = normalizedItems.map((item) => {
     const product = productMap.get(item.productId)!;
-    const price = Number(product.price);
+    
+    // 如果有SKU，使用SKU的价格和名称
+    let price = Number(product.price);
+    let skuName: string | null = null;
+    
+    if (item.skuId) {
+      const sku = skuMap.get(item.skuId);
+      if (sku && sku.productId === product.id) {
+        price = Number(sku.price);
+        skuName = sku.name;
+      }
+    }
+    
     const lineAmount = price * item.qty;
 
     return {
       productId: product.id,
+      skuId: item.skuId,
       productNameSnapshot: product.name,
+      skuNameSnapshot: skuName,
       priceSnapshot: price.toFixed(2),
       qty: item.qty,
       lineAmount: lineAmount.toFixed(2),
