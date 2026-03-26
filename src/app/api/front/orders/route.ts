@@ -4,6 +4,7 @@ import { toNumber } from "@/lib/constants";
 
 type OrderItemInput = {
   productId: number;
+  skuId: number | null;
   qty: number;
 };
 
@@ -34,12 +35,16 @@ export async function POST(request: Request) {
   const productIds = items.map((item) => toNumber(item.productId)).filter(Boolean);
   const products = await prisma.product.findMany({
     where: { id: { in: productIds }, shopId, enabled: true },
+    include: {
+      skus: true,
+    },
   });
   const productMap = new Map(products.map((p) => [p.id, p]));
 
   const normalizedItems = items
     .map((item) => ({
       productId: toNumber(item.productId),
+      skuId: item.skuId ? toNumber(item.skuId) : null,
       qty: Math.max(1, toNumber(item.qty, 1)),
     }))
     .filter((item) => item.productId && productMap.has(item.productId));
@@ -50,12 +55,15 @@ export async function POST(request: Request) {
 
   const lineItems = normalizedItems.map((item) => {
     const product = productMap.get(item.productId)!;
-    const price = Number(product.price);
+    const sku = item.skuId ? product.skus.find((s) => s.id === item.skuId) : null;
+    const price = sku ? Number(sku.price) : Number(product.price);
     const lineAmount = price * item.qty;
 
     return {
       productId: product.id,
+      skuId: sku?.id ?? null,
       productNameSnapshot: product.name,
+      skuNameSnapshot: sku?.name ?? null,
       priceSnapshot: price.toFixed(2),
       qty: item.qty,
       lineAmount: lineAmount.toFixed(2),
@@ -74,7 +82,15 @@ export async function POST(request: Request) {
       remark,
       totalAmount: totalAmount.toFixed(2),
       items: {
-        create: lineItems,
+        create: lineItems.map((item) => ({
+          productId: item.productId,
+          skuId: item.skuId,
+          productNameSnapshot: item.productNameSnapshot,
+          skuNameSnapshot: item.skuNameSnapshot,
+          priceSnapshot: item.priceSnapshot,
+          qty: item.qty,
+          lineAmount: item.lineAmount,
+        })),
       },
     },
     include: {

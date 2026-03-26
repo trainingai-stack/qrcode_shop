@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 type OrderItem = {
  id: number;
  productNameSnapshot: string;
+ skuNameSnapshot: string | null;
  priceSnapshot: string;
  qty: number;
 };
@@ -101,7 +102,9 @@ export default function AdminOrdersPage() {
  <ul className="list-disc pl-5 text-sm">
  {order.items.map((item) => (
  <li key={item.id}>
- {item.productNameSnapshot} x {item.qty} · ¥{Number(item.priceSnapshot).toFixed(2)}
+ {item.productNameSnapshot}
+ {item.skuNameSnapshot && <span className="text-slate-500"> ({item.skuNameSnapshot})</span>}
+ {" x "}{item.qty} · ¥{Number(item.priceSnapshot).toFixed(2)}
  </li>
  ))}
  </ul>
